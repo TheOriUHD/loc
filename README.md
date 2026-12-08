@@ -110,7 +110,7 @@ When `loc` starts with no arguments in an interactive terminal, it opens a Spotl
 
 ```text
 ┌─────────────────────────────────────────────────┐
-│  Search: ~/Doc█                                  │
+│  Path: ~/Doc█                                    │
 ├─────────────────────────────────────────────────┤
 │  ❯ ~/Documents                                   │
 │    ~/Documents/LineCounter                       │
@@ -118,10 +118,10 @@ When `loc` starts with no arguments in an interactive terminal, it opens a Spotl
 │    ~/Downloads                                   │
 │    ~/Desktop                                     │
 └─────────────────────────────────────────────────┘
- Tab: complete   ↑↓: navigate   Enter: select   Esc: cancel
+ Enter: use path   Tab: complete   ↑↓: suggestions   Esc: cancel
 ```
 
-The picker seeds results from `$HOME`, `$PWD`, immediate children of `$PWD`, and recent successful scan paths from `~/.config/loc/history`. It supports fuzzy matching, shell-style Tab completion, arrow-key navigation, and `~` abbreviation for the home directory.
+The picker seeds results from `$HOME`, `$PWD`, immediate children of `$PWD`, and recent successful scan paths from `~/.config/loc/history`. It supports fuzzy matching, shell-style Tab completion, arrow-key navigation, and `~` abbreviation for the home directory. Enter always confirms the path shown in the input field; use Tab to apply a suggestion before confirming. Invalid or incomplete paths stay in the picker rather than selecting an unrelated suggestion.
 
 ## Build
 

@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestTabCompletesCommonPrefix(test *testing.T) {
@@ -160,5 +162,68 @@ func TestRecordHistorySkipsDuringTests(test *testing.T) {
 	}
 	if len(paths) != 0 {
 		test.Fatalf("expected no test-time history writes, got %+v", paths)
+	}
+}
+
+func TestEnterConfirmsDisplayedPathNotSuggestion(t *testing.T) {
+	home := t.TempDir()
+	for _, name := range []string{"Documents", "Downloads"} {
+		if err := os.Mkdir(filepath.Join(home, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, input := range []string{"~/Documents", "Documents", filepath.Join(home, "Documents")} {
+		t.Run(input, func(t *testing.T) {
+			model := newModelWithEnv(input, home, home)
+			model.input.SetValue(input)
+			model.candidates = []candidate{{Path: filepath.Join(home, "Downloads"), Display: "~/Downloads"}}
+			model.selected = 0
+			next, cmd := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			selected, ok := cmd().(SelectedMsg)
+			if !ok || selected.Path != filepath.Join(home, "Documents") {
+				t.Fatalf("expected displayed path, got %+v", selected)
+			}
+			if next.(Model).chosen != selected.Path {
+				t.Fatal("chosen path not stored")
+			}
+		})
+	}
+}
+
+func TestEnterDoesNotFallBackToSuggestion(t *testing.T) {
+	home := t.TempDir()
+	for _, input := range []string{"", "~/missing"} {
+		t.Run(input, func(t *testing.T) {
+			model := newModelWithEnv(input, home, home)
+			model.candidates = []candidate{{Path: home, Display: "~"}}
+			model.selected = 0
+			next, cmd := model.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			if _, ok := cmd().(clearFlashMsg); !ok {
+				t.Fatal("invalid path must stay in picker")
+			}
+			if got := next.(Model); !got.flash || got.chosen != "" {
+				t.Fatalf("unexpected state: %+v", got)
+			}
+		})
+	}
+}
+
+func TestTabThenEnterUsesCompletedPath(t *testing.T) {
+	home := t.TempDir()
+	target := filepath.Join(home, "Documents")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	model := newModelWithEnv("~/Doc", home, home)
+	model.candidates = []candidate{{Path: target, Display: "~/Documents"}}
+	model.selected = 0
+	next, _ := model.Update(tea.KeyMsg{Type: tea.KeyTab})
+	completed := next.(Model)
+	if completed.input.Value() != "~/Documents" {
+		t.Fatalf("unexpected completion: %q", completed.input.Value())
+	}
+	_, cmd := completed.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if selected, ok := cmd().(SelectedMsg); !ok || selected.Path != target {
+		t.Fatalf("unexpected selection: %+v", selected)
 	}
 }

@@ -142,7 +142,8 @@ func (model Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			model.canceled = true
 			return model, func() tea.Msg { return CancelledMsg{} }
 		case "enter":
-			return model, model.confirm()
+			cmd := model.confirm()
+			return model, cmd
 		case "up", "shift+tab":
 			model.moveSelection(-1)
 			return model, nil
@@ -150,7 +151,8 @@ func (model Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			model.moveSelection(1)
 			return model, nil
 		case "tab":
-			return model, model.completeTab()
+			cmd := model.completeTab()
+			return model, cmd
 		}
 
 		before := model.input.Value()
@@ -240,9 +242,9 @@ func (model Model) View() string {
 	divider := lipgloss.NewStyle().Foreground(lipgloss.Color("240")).Render(strings.Repeat("─", contentWidth))
 
 	input := model.input
-	input.Width = maxInt(1, contentWidth-lipgloss.Width("Search: "))
+	input.Width = maxInt(1, contentWidth-lipgloss.Width("Path: "))
 
-	lines := []string{labelStyle.Render("Search: ") + inputStyle.Render(input.View()), divider}
+	lines := []string{labelStyle.Render("Path: ") + inputStyle.Render(input.View()), divider}
 	visible := model.visibleCandidatesWithLimit(listHeight)
 	for index, item := range visible {
 		prefix := "  "
@@ -255,7 +257,7 @@ func (model Model) View() string {
 		lines = append(lines, "")
 	}
 
-	help := lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Render("Tab: complete   ↑↓: navigate   Enter: select   Esc: cancel")
+	help := lipgloss.NewStyle().Foreground(lipgloss.Color("244")).Render("Enter: use path   Tab: complete   ↑↓: suggestions   Esc: cancel")
 	lines = append(lines, truncateRight(help, contentWidth))
 	return lipgloss.Place(screenWidth, screenHeight, lipgloss.Center, lipgloss.Center, borderStyle.Render(strings.Join(lines, "\n")))
 }
@@ -389,12 +391,8 @@ func (model *Model) completeTab() tea.Cmd {
 }
 
 func (model *Model) confirm() tea.Cmd {
-	choice := model.input.Value()
-	if selected := model.selectedCandidate(); selected != nil {
-		choice = selected.Path
-	}
-
-	path := expandPath(choice, model.home, model.cwd)
+	// The highlighted row is a completion suggestion, not the confirmed path.
+	path := expandPath(model.input.Value(), model.home, model.cwd)
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
 		model.flash = true
